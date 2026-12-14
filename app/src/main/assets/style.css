@@ -21,3 +21,52 @@ main{padding:8px 12px 54px}.status{color:var(--muted)}#status{font-size:10px;col
 .add{display:flex;gap:7px;margin-bottom:9px}.add input{padding-right:10px}.add button{background:var(--amber);border:0;border-radius:7px;font-weight:800;color:#fff;padding:0 13px}.wrow{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:7px}.wsym{font:700 12px ui-monospace,monospace;min-width:90px}.wprice{font:11px ui-monospace,monospace;flex:1}.remove{border:0;background:none;color:var(--muted);font-size:15px}.remove:hover{color:var(--loss)}
 
 #empty{text-align:center;color:var(--muted);padding:40px 15px;font-size:12px}footer{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--border);display:flex;justify-content:space-between;padding:7px 12px;color:var(--muted);font-size:9px}
+
+/* ===== v2.1: headline first, type tabs, date strip, chips, IPO ===== */
+.cardtop{align-items:flex-start;gap:8px}
+.cardtop .headline{flex:1;font-size:14px;font-weight:700;line-height:1.36;color:var(--text)}
+.sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-top:6px;font-size:11px;color:var(--muted)}
+.sub .symbol{color:var(--text)}.sub .price{margin:0}
+.src{font-size:11px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.xchip{font:700 10px ui-monospace,monospace;letter-spacing:.03em;padding:2px 7px;border-radius:4px;background:var(--raised);color:var(--text);border:1px solid var(--border)}
+.xchip.ex{background:rgba(180,83,9,.12);color:var(--amber);border-color:rgba(180,83,9,.35)}
+.xchip.buy{background:rgba(21,128,61,.12);color:var(--gain);border-color:rgba(21,128,61,.35)}
+.xchip.sell{background:rgba(200,30,30,.1);color:var(--loss);border-color:rgba(200,30,30,.35)}
+.xchip.val{font-weight:800}
+
+.pillrow{display:flex;gap:6px;overflow-x:auto;padding:7px 12px;border-bottom:1px solid var(--border);scrollbar-width:none}
+.pillrow::-webkit-scrollbar{display:none}.pillrow[hidden]{display:none}.pillrow.inline{border:0;padding:0 0 8px}
+.pillrow.datebar{background:var(--raised)}
+.pill{flex-shrink:0;white-space:nowrap;background:var(--surface);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:5px 11px;font-size:11px;font-weight:600}
+.pill.on{background:var(--amber);border-color:var(--amber);color:#fff}
+
+.dayhead{margin:12px 0 6px;padding:4px 2px;font:700 10.5px ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--amber);border-bottom:1px solid var(--border)}
+.note{font-size:10.5px;line-height:1.5;color:var(--muted);background:rgba(180,83,9,.07);border:1px solid rgba(180,83,9,.3);border-radius:8px;padding:7px 10px;margin:0 0 8px}
+.section{margin:12px 0 2px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text)}
+
+.ipo-status{font:800 9.5px ui-monospace,monospace;letter-spacing:.04em;border-radius:4px;padding:2px 6px;white-space:nowrap}
+.ipo-status.open{background:rgba(21,128,61,.14);color:var(--gain)}
+.ipo-status.upcoming{background:rgba(29,78,216,.14);color:var(--blue)}
+.ipo-status.awaiting{background:rgba(180,83,9,.14);color:var(--amber)}
+.ipo-status.listed{background:rgba(91,100,117,.18);color:var(--muted)}
+.ipo-facts{margin-top:6px;font-size:11.5px}
+.ipo-gmpline{margin:4px 0 6px;font:700 12px ui-monospace,monospace}
+.ipo-gmp.up{color:var(--gain)}.ipo-gmp.down{color:var(--loss)}.ipo-gmp.flat,.ipo-gmp.none{color:var(--muted);font-weight:500}
+.ipo-gmp i{font-style:italic;font-weight:400;font-size:10px;color:var(--muted)}
+.loadmore{width:100%;margin:6px 0 14px;padding:10px;background:var(--raised);border:1px solid var(--border);border-radius:8px;color:var(--text);font-weight:700}
+
+/* ===== v2.2: watchlist updates + toast ===== */
+.wrow{flex-wrap:wrap}
+.wtop{display:flex;align-items:center;gap:8px;width:100%}
+.wnews{width:100%;display:flex;flex-direction:column;gap:6px;padding-top:7px;margin-top:4px;border-top:1px dashed var(--border)}
+.wnitem{font-size:11px;line-height:1.4}.wnitem.link{cursor:pointer}.wnitem.link:active{background:var(--raised)}
+.wntime{font:10px ui-monospace,monospace;color:var(--amber);margin-right:4px}
+.wnitem i{font-style:italic;color:var(--muted);margin-left:6px;font-size:10px}
+.wnone{font-size:10.5px;color:var(--muted);font-style:italic}
+.wtag{font-style:italic;font-size:10px;color:var(--muted);margin-left:4px}
+.newtag{font:800 9px ui-monospace,monospace;background:var(--amber);color:#fff;border-radius:3px;padding:1px 4px}
+.toast{position:fixed;left:50%;bottom:44px;transform:translate(-50%,12px);max-width:90%;padding:9px 14px;font-size:12px;background:#111;color:#fff;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:20;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.pill.age{font-weight:700;color:var(--amber);border-color:var(--amber)}
