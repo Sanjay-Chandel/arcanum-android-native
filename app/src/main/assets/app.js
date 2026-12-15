@@ -181,4 +181,235 @@ const AGE_DAYS = {
 const IPO_STATUS_LABEL = { open: "OPEN", upcoming: "UPCOMING", awaiting: "AWAITING LISTING", listed: "LISTED" };
 const IPO_SECTIONS = [
   ["open", "Open now"],
-  ["upcomi
+  ["upcoming", "Upcoming"],
+  ["awaiting", "Closed \u00b7 awaiting listing"],
+  ["listed", "Recently listed"]
+];
+const IPO_CHIP_LABEL = { all: "All", open: "Open", upcoming: "Upcoming", awaiting: "To list", listed: "Listed" };
+const IPO_KIND_PREFIX = { open: "Opens ", close: "Closes ", list: "Lists ", listed: "Listed ", update: "Updated " };
+
+/* Yahoo Finance */
+const quoteCache = new Map();
+const QUOTE_TTL = 60 * 1000;
+
+/* The last good price per symbol, so a price never turns into a blank "Unavailable". */
+const lastGoodQuote = new Map();
+
+/* Supplementary market-news sources. If NSE itself is slow, blocked, or a
+   company simply hasn't been picked up by NSE's feed yet, these often have
+   it already - keeps results/actions from silently going empty. */
+const GENERIC_FEEDS = [
+  { url: "https://www.moneycontrol.com/rss/latestnews.xml", source: "Moneycontrol" },
+  { url: "https://www.livemint.com/rss/markets", source: "LiveMint" },
+  { url: "https://feeds.hindustantimes.com/HT-Business?format=xml", source: "Hindustan Times" }
+];
+
+/* Brokerage/analyst call tracking - the "Firms" tab. Scans the same
+   market-news feeds for mentions of these firms' names. */
+const WATCHED_FIRMS = [
+  "Nomura", "Goldman Sachs", "Morgan Stanley", "JP Morgan", "JPMorgan",
+  "HSBC", "UBS", "Credit Suisse", "Macquarie", "ICICI Securities",
+  "Motilal Oswal", "Sharekhan", "Ventura Securities", "Prabhudas Lilladher",
+  "Jefferies", "CLSA", "Kotak Institutional", "Citi", "Bernstein",
+  "Emkay Global"
+];
+
+enrichPrices.run = 0;
+
+/* One listener for the whole list, attached once. Re-attaching a
+   listener per card on every render was part of the slowness. */
+$("list").addEventListener("click", e => {
+  const ipoChip = e.target.closest("[data-ipo]");
+  if (ipoChip) {
+    state.ipoFilter = ipoChip.dataset.ipo;
+    render();
+    return;
+  }
+
+  if (e.target.closest("#loadMore")) {
+    state.shown += 60;
+    render();
+    return;
+  }
+
+  const star = e.target.closest("[data-star]");
+  if (star) {
+    e.stopPropagation();
+    toggleWatch(star.dataset.star);
+    return;
+  }
+
+  const link = e.target.closest("[data-link]");
+  if (link) {
+    e.stopPropagation();
+    const u = link.dataset.link;
+    if (u && window.Android?.openExternal) {
+      Android.openExternal(u);
+    }
+    return;
+  }
+
+  const card = e.target.closest("[data-card]");
+  if (!card) return;
+
+  const id = card.dataset.card;
+
+  if (state.open.has(id)) {
+    state.open.delete(id);
+  } else {
+    state.open.add(id);
+  }
+
+  card.classList.toggle("open");
+
+  const btn = card.querySelector("[data-toggle]");
+  if (btn) {
+    btn.textContent = state.open.has(id) ? "LESS" : "MORE";
+  }
+});
+
+/* ---------- Watchlist: live price, latest updates, summary when added, alerts ---------- */
+
+let toastTimer = null;
+
+const SYMBOL_TTL = 8 * 60 * 1000;
+const SEEN_KEY = "arcanum_seen";
+
+$("watchRows").addEventListener("click", e => {
+  const l = e.target.closest("[data-link]");
+  if (l && l.dataset.link && window.Android?.openExternal) Android.openExternal(l.dataset.link);
+});
+
+/* UI */
+$("subtabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-kind]");
+  if (!b) return;
+  state.sub[state.tab] = b.dataset.kind;
+  state.shown = 60;
+  render();
+});
+
+$("datebar").addEventListener("click", e => {
+  if (e.target.closest("[data-older]")) {
+    state.older = !state.older;
+    state.shown = 60;
+    render();
+    return;
+  }
+
+  const b = e.target.closest("[data-date]");
+  if (!b) return;
+  state.dateSel[state.tab] = b.dataset.date;
+  state.shown = 60;
+  render();
+});
+
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button");
+
+  if (!b) return;
+
+  state.tab = b.dataset.tab;
+  state.shown = 60;
+
+  render();
+});
+
+let searchTimer = null;
+
+$("search").addEventListener("input", e => {
+  state.q = e.target.value;
+  state.shown = 60;
+
+  /* Wait until typing pauses before re-rendering the whole list. */
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(render, 220);
+});
+
+$("clear").onclick = () => {
+  $("search").value = "";
+  state.q = "";
+  render();
+};
+
+$("refresh").onclick = () => {
+  loadFeed();
+  checkWatchAlerts().catch(console.error);
+};
+
+$("addWatch").onclick = () => {
+  const v = cleanSymbol($("watchInput").value);
+
+  if (!v) return;
+
+  if (!/^[A-Z0-9&\-^]{1,20}$/.test(v)) {
+    toast("That doesn't look like a valid symbol (e.g. RELIANCE, M&M, BAJAJ-AUTO)");
+    return;
+  }
+
+  if (state.watch.includes(v)) {
+    toast(`${v} is already on your watchlist`);
+    return;
+  }
+
+  state.watch.push(v);
+
+  localStorage.setItem(
+    "arcanum_watch",
+    JSON.stringify(state.watch)
+  );
+
+  $("watchInput").value = "";
+
+  syncWatchlistToNative();
+  askNotificationPermission();
+
+  render();
+
+  onWatchAdded(v).catch(console.error);
+};
+
+$("watchInput").addEventListener(
+  "keydown",
+  e => {
+    if (e.key === "Enter") {
+      $("addWatch").click();
+    }
+  }
+);
+
+/* Start application */
+try {
+  const vs = document.querySelectorAll("footer span");
+  if (vs.length > 1) {
+    vs[vs.length - 1].textContent =
+      "NSE + Google News + Yahoo Finance \u00b7 v2.3.0";
+  }
+} catch (e) {}
+
+state.ts = Date.now();
+
+render();
+
+/* Keep Android's copy of the watchlist current, and ask for notification permission if there
+   are already stocks being watched. */
+syncWatchlistToNative();
+if (state.watch.length) askNotificationPermission();
+
+/* Tells index.html the script loaded completely. */
+window.__arcanumReady = true;
+
+loadFeed().then(() => checkWatchAlerts().catch(console.error)).catch(e => {
+  console.error(e);
+  $("status").textContent =
+    "Unable to load live data. Tap refresh to try again.";
+  render();
+});
+
+setInterval(() => {
+  if (state.tab !== "watchlist") {
+    loadFeed().catch(console.error);
+  }
+
+  checkWatchAlerts().catch(console.error);
+}, 5 * 60 * 1000);
