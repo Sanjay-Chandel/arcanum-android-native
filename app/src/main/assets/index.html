@@ -48,7 +48,7 @@
   var net = [];
   var netStarted = false;
   var started = Date.now();
-  var PARTS = [["app1.js", "istDayTs"], ["app2.js", "nseDate"], ["app3.js", "renderWatch"], ["app.js", "__arcanumReady"]];
+  var PARTS = [["app1.js", "istDayTs"], ["app2.js", "nseDate"], ["app3.js", "renderWatch"], ["app.js", "__arcanumReady"], ["extras.js", "__arcanumExtras"]];
 
   function fileOf(src) { return String(src || "").split("?")[0].split("/").pop() || "?"; }
   function note(msg) { if (errors.indexOf(msg) < 0 && errors.length < 8) errors.push(msg); }
@@ -116,5 +116,6 @@
 <script src="app2.js" onerror="window.__arcanumShow('app2.js could not be loaded - is it uploaded next to index.html?')"></script>
 <script src="app3.js" onerror="window.__arcanumShow('app3.js could not be loaded - is it uploaded next to index.html?')"></script>
 <script src="app.js" onerror="window.__arcanumShow('app.js could not be loaded - is it uploaded next to index.html?')"></script>
+<script src="extras.js" onerror="window.__arcanumShow('extras.js could not be loaded - is it uploaded next to index.html?')"></script>
 </body>
 </html>
