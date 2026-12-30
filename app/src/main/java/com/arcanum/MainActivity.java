@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
 
         webView.addJavascriptInterface(new NativeBridge(), "Android");
+        webView.addJavascriptInterface(new BgBridge(this), "AndroidBg");
 
         setContentView(webView);
 
