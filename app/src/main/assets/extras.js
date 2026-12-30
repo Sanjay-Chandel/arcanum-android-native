@@ -95,6 +95,49 @@
     }
   }
 
+  /* ---- background checks: is Android actually letting the app work while it is closed? ---- */
+
+  var helpOpen = false;
+
+  function bgApi() {
+    return window.AndroidBg && typeof window.AndroidBg.backgroundStatus === "function" ? window.AndroidBg : null;
+  }
+
+  function bgStatus() {
+    var a = bgApi();
+    if (!a) return null;
+    try { return JSON.parse(a.backgroundStatus()); } catch (e) { return null; }
+  }
+
+  function bgHtml() {
+    var a = bgApi();
+    if (!a) return "";
+    var s = bgStatus() || {};
+    var line;
+    if (!s.lastRun) {
+      line = '<span style="color:#b45309">\u23F3 Background check: has not run yet (it runs about every 15 minutes).</span>';
+    } else {
+      var age = Date.now() - s.lastRun;
+      line = age > 75 * 60000
+        ? '<span style="color:#c81e1e">\u26A0 Background check: last ran ' + esc(ageText(age)) + ' - your phone is limiting background work, tap Fix.</span>'
+        : '<span style="color:#15803d">\u2713 Background check: last ran ' + esc(ageText(age)) + '</span>';
+    }
+    var html = '<span style="width:100%">' + line + '</span>' +
+      '<button class="pill" data-bgrun="1">Run a check now</button>' +
+      '<button class="pill" data-bgfix="1">Fix background alerts</button>';
+    if (helpOpen) {
+      html += '<div style="width:100%;padding:8px 10px;margin-top:2px;border:1px solid #d5dae3;border-radius:8px;background:#f3f5f9;color:#111;line-height:1.7">' +
+        '<b>Android may stop the app when it is closed. Do these 3 things:</b><br>' +
+        '1. Battery: set Arcanum to <b>Unrestricted</b> (or \u201cNo restrictions\u201d).<br>' +
+        '2. If you see <b>Autostart</b> or <b>Allow background activity</b> (Xiaomi, Oppo, Vivo, Realme, Samsung): switch it ON.<br>' +
+        '3. Open the recent-apps screen and <b>lock</b> Arcanum (tap its icon, then Lock) so \u201cClear all\u201d does not stop it.<br>' +
+        '<button class="pill" data-bgsettings="1">Open app settings</button> ' +
+        '<button class="pill" data-bgbattery="1">Open battery settings</button> ' +
+        '<button class="pill" data-bgreset="1">Restart the background check</button></div>';
+    }
+    return html;
+  }
+
   var bar = document.createElement("div");
   bar.id = "alertbar";
   bar.hidden = true;
@@ -122,7 +165,7 @@
       bar.hidden = false;
       bar.innerHTML =
         '<span>\uD83D\uDD14 You are notified about new news and filings for every stock on this list.</span>' +
-        '<button class="pill" data-test="1">Send a test notification</button>' + statusHtml();
+        '<button class="pill" data-test="1">Send a test notification</button>' + statusHtml() + bgHtml();
       return;
     }
 
@@ -137,12 +180,30 @@
       '<button class="pill' + (on ? " on" : "") + '" data-alert="' + tab + '">\uD83D\uDD14 ' +
       (on ? "Alerts ON" : "Notify me") + " \u00b7 new " + ALERT_TABS[tab] + "</button>" +
       "<span>" + (on ? "checked about every 15 minutes, even when the app is closed" : "tap to get a phone notification") + "</span>" +
-      statusHtml();
+      statusHtml() + bgHtml();
   }
 
   bar.addEventListener("click", function (e) {
     var t = e.target.closest ? e.target : null;
     if (!t) return;
+
+    var bg = bgApi();
+    if (t.closest("[data-bgrun]")) {
+      if (!bg) { say("This app build has no background-check test yet - install the Android update."); return; }
+      try { if (window.Android && window.Android.requestNotifications) window.Android.requestNotifications(); } catch (err) {}
+      bg.runCheckNow();
+      say("Checking now - the result appears in about 25 seconds, and recent items arrive as notifications.");
+      setTimeout(function () {
+        var st = bgStatus();
+        say(st && st.summary ? st.summary : "Check finished.");
+        paintBar();
+      }, 25000);
+      return;
+    }
+    if (t.closest("[data-bgfix]")) { helpOpen = !helpOpen; paintBar(); return; }
+    if (t.closest("[data-bgsettings]")) { try { bg.openAppSettings(); } catch (err) { say("Open phone Settings > Apps > Arcanum."); } return; }
+    if (t.closest("[data-bgbattery]")) { try { bg.openBatterySettings(); } catch (err) { say("Open phone Settings > Battery > Arcanum > Unrestricted."); } return; }
+    if (t.closest("[data-bgreset]")) { try { bg.rescheduleJob(); say("Background check restarted - it will run within about 15 minutes."); } catch (err) {} paintBar(); return; }
 
     if (t.closest("[data-fixnotif]")) {
       try { window.Android.openNotificationSettings(); } catch (err) { say("Open phone Settings > Apps > Arcanum > Notifications and switch them on."); }
@@ -233,8 +294,10 @@
 
     var day = new Date(Date.now() + 19800000).getUTCDay();   /* India day: 0 = Sunday, 6 = Saturday */
     var note = "";
-    if (NSE_TABS[tab] && (day === 0 || day === 6)) {
-      note = '<br><span style="color:#b45309">Weekend: NSE is closed, so this tab shows the latest trading-day data until Monday.</span>';
+    /* Companies announce results, dividends and filings on Saturdays and Sundays too, so only
+       bulk/block DEALS (which come from market trading) have nothing new at the weekend. */
+    if (tab === "deals" && (day === 0 || day === 6)) {
+      note = '<br><span style="color:#b45309">Weekend: the market is closed, so there are no new bulk/block deals until the next trading day. Company results and announcements still arrive on weekends.</span>';
     }
     var st = document.getElementById("status");
     if (NSE_TABS[tab] && tab !== "ipo" && st && /^NSE/.test(st.textContent)) {
