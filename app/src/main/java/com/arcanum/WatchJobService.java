@@ -22,6 +22,14 @@ public class WatchJobService extends JobService {
                     TabChecker.run(ctx);     /* the tabs you switched "Notify me" on for */
                 } catch (Throwable ignored) {
                 } finally {
+                    try {
+                        /* remembered so the app can show "last background check: 12 min ago" */
+                        ctx.getSharedPreferences("arcanum_watch", Context.MODE_PRIVATE).edit()
+                                .putLong("lastRun", System.currentTimeMillis())
+                                .putString("lastSummary", "Background check ran.")
+                                .apply();
+                    } catch (Throwable ignored) {
+                    }
                     jobFinished(params, false);
                 }
             }
